@@ -1,0 +1,253 @@
+# fork-hub 控制中心 · 安卓 APK 构建（只出安装包，不改分支/提交）
+# 谁在跑：release-targets.json 里 kind=android 的目标（有 Gradle 工程 + app 模块）
+# 怎么触发：Actions -> build android -> Run workflow；手机端 Fork Hub 点「打包」也会派发
+# 产物命名：<仓库名>-v<版本号>.apk；多模块（app-tv/app-wear）会加模块名后缀
+# 说明：先试 assembleRelease，签名缺失就退回 assembleDebug；两者都失败才算失败
+name: build android
+
+on:
+  workflow_dispatch:
+    inputs:
+      repos:
+        description: "逗号分隔的仓库名；留空=release-targets.json 里全部 android 目标"
+        required: false
+        default: ""
+        type: string
+      version:
+        description: "版本号像 1.2.3；留空=读 output-metadata.json 的 versionName，再没有就用 UTC 时间"
+        required: false
+        default: ""
+        type: string
+      prerelease:
+        description: "标记为预发布"
+        required: false
+        default: false
+        type: boolean
+      dry_run:
+        description: "只构建并上传 artifact，不创建 Release"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-hub-android
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: 算出要构建哪些仓库
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      version: ${{ steps.plan.outputs.version }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        name: 读配置算矩阵
+        env:
+          ONLY: ${{ inputs.repos }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from datetime import datetime, timezone
+
+          config = json.load(open("release-targets.json", encoding="utf-8"))
+          only = {x.strip() for x in os.environ.get("ONLY", "").split(",") if x.strip()}
+          version = os.environ.get("VERSION", "").strip().lstrip("vV")
+          if not version:
+              version = datetime.now(timezone.utc).strftime("%Y%m%d.%H%M")
+
+          aliases = {"apk": "android", "app": "android", "android": "android"}
+          rows = []
+          for target in config.get("targets", []):
+              kind = str(target.get("kind") or "").strip().lower()
+              if aliases.get(kind) != "android":
+                  continue
+              repo = str(target.get("repo") or "").strip()
+              if not repo:
+                  continue
+              if only and repo not in only:
+                  continue
+              rows.append({"repo": repo,
+                           "branch": str(target.get("branch") or config.get("branch") or "main")})
+
+          out = os.environ["GITHUB_OUTPUT"]
+          with open(out, "a", encoding="utf-8") as handle:
+              handle.write("matrix=%s\n" % json.dumps({"include": rows}, separators=(",", ":")))
+              handle.write("version=%s\n" % version)
+              handle.write("count=%d\n" % len(rows))
+          print("待构建 %d 个：%s" % (len(rows), ", ".join(r["repo"] for r in rows) or "-"))
+          PY
+
+  build:
+    name: 构建 ${{ matrix.repo }}
+    needs: plan
+    if: needs.plan.outputs.count != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - name: 拉目标 fork 源码
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/${{ matrix.repo }}
+          ref: ${{ matrix.branch }}
+          path: src
+          token: ${{ secrets.FORK_SYNC_PAT }}
+          fetch-depth: 1
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v3
+
+      - name: 构建 APK
+        working-directory: src
+        env:
+          # 个别项目（如米家模拟模块）的 release 签名口令只走环境变量，不写进仓库
+          MIJIA_SIM_KS_PASS: ${{ secrets.MIJIA_SIM_KS_PASS }}
+        run: |
+          set -o pipefail
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            RUN=./gradlew
+            echo "用仓库自带的 wrapper"
+          else
+            # 没 wrapper：按项目里的 AGP 版本挑一个兼容的 Gradle，
+            # runner 自带的 Gradle 太新（AGP 8.2 会报 cannot mutate dependencies）
+            GV=$(python3 - <<'PY'
+          import re, pathlib
+          agp = ""
+          for name in ("build.gradle", "build.gradle.kts", "app/build.gradle", "app/build.gradle.kts"):
+              p = pathlib.Path(name)
+              if not p.is_file():
+                  continue
+              text = p.read_text(encoding="utf-8", errors="replace")
+              m = re.search(r"com\.android\.(?:application|library)[\"']?\s*\)?\s*version\s*[\"']([0-9.]+)", text)
+              if not m:
+                  m = re.search(r"agp\s*[:=]\s*[\"']([0-9.]+)", text)
+              if m:
+                  agp = m.group(1)
+                  break
+          parts = (agp.split(".") + ["0"])[:2]
+          try:
+              major, minor = int(parts[0]), int(parts[1])
+          except Exception:
+              major, minor = 8, 2
+          if major >= 9:
+              print("8.9")
+          elif major == 8:
+              print("8.9" if minor >= 3 else "8.2")
+          else:
+              print("7.6")
+          PY
+          )
+            echo "项目 AGP 对应 Gradle $GV，直接下载对应版本（不改动仓库文件）"
+            curl -fsSL -o /tmp/gradle-dist.zip "https://services.gradle.org/distributions/gradle-$GV-bin.zip"
+            rm -rf /tmp/gradle-dist && unzip -q /tmp/gradle-dist.zip -d /tmp/gradle-dist
+            RUN="/tmp/gradle-dist/gradle-$GV/bin/gradle"
+            if [ ! -x "$RUN" ]; then
+              echo "::warning::Gradle $GV 下载失败，退回系统 gradle"
+              RUN=gradle
+            fi
+          fi
+          echo "用 $RUN 构建"
+          # 先试 release（有签名配置的项目能直接出可安装包），失败退回 debug
+          if $RUN --no-daemon assembleRelease -x lint -x test 2>&1 | tail -40; then
+            echo "::notice::assembleRelease 成功"
+          else
+            echo "::warning::assembleRelease 失败，退回 assembleDebug"
+            $RUN --no-daemon assembleDebug -x lint -x test 2>&1 | tail -40
+          fi
+
+      - name: 收集并改名
+        id: collect
+        env:
+          REPO: ${{ matrix.repo }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          python - <<'PY'
+          import json, os, shutil
+          from pathlib import Path
+
+          repo = os.environ["REPO"]
+          version = os.environ["VERSION"]
+          out = Path("out")
+          out.mkdir(exist_ok=True)
+          picked = []
+
+          apks = [p for p in Path("src").rglob("*.apk")
+                  if "/build/outputs/apk/" in p.as_posix().replace("\\", "/")
+                  and "unsigned" not in p.name.lower()
+                  and "androidTest" not in p.as_posix()]
+          apks.sort(key=lambda p: (0 if "/release/" in p.as_posix() else 1, "debug" in p.name.lower(), str(p)))
+
+          for apk in apks:
+              parts = apk.as_posix().split("/")
+              module = parts[parts.index("build") - 1] if "build" in parts else "app"
+              meta = apk.parent / "output-metadata.json"
+              version_name = version
+              application_id = ""
+              try:
+                  data = json.loads(meta.read_text(encoding="utf-8"))
+                  item = (data.get("elements") or [{}])[0]
+                  version_name = str(item.get("versionName") or version)
+                  application_id = str(item.get("applicationId") or "")
+              except Exception:
+                  pass
+              stem = repo if module in ("app", "") else "%s-%s" % (repo, module)
+              name = "%s-v%s.apk" % (stem, version_name)
+              target = out / name
+              if target.exists():
+                  continue
+              shutil.copy2(apk, target)
+              picked.append({"file": name, "module": module, "applicationId": application_id,
+                             "versionName": version_name, "size": target.stat().st_size})
+
+          print(json.dumps(picked, ensure_ascii=False, indent=2))
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
+              handle.write("files=%s\n" % json.dumps([p["file"] for p in picked], separators=(",", ":")))
+              handle.write("any=%s\n" % ("1" if picked else "0"))
+          if not picked:
+              raise SystemExit("没有找到任何 APK：这个仓库可能不是标准 Gradle app 工程，把 kind 改回 other 吧")
+          PY
+
+      - name: 上传 artifact
+        if: steps.collect.outputs.any == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ matrix.repo }}-${{ needs.plan.outputs.version }}
+          path: out/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: 发布到 fork 的 Release
+        if: steps.collect.outputs.any == '1' && inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ secrets.FORK_SYNC_PAT }}
+          REPO: ${{ matrix.repo }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -e
+          TAG="$REPO-v$VERSION"
+          TARGET="${{ github.repository_owner }}/$REPO"
+          notes="由 fork-hub 的 build-android 工作流构建（${{ github.run_id }}）。"
+          if gh release view "$TAG" --repo "$TARGET" >/dev/null 2>&1; then
+            echo "Release $TAG 已存在，覆盖同名资产"
+          else
+            args=(--title "$TAG" --notes "$notes")
+            if [ "$PRERELEASE" = "true" ]; then args+=(--prerelease); fi
+            gh release create "$TAG" --repo "$TARGET" "${args[@]}"
+          fi
+          gh release upload "$TAG" out/*.apk --repo "$TARGET" --clobber
+          gh release view "$TAG" --repo "$TARGET" --json url --jq .url
