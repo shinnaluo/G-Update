@@ -2,9 +2,9 @@
 
 只做一件事的 Android App：盯着 GitHub 仓库，告诉你跟的软件出了新版本。
 
-从 KeiOS 的 GitHub 版本追踪模块独立重写，去掉系统工具、BA 内容页、Droid 源管理，保留追踪列表、StarList、检查与通知。零第三方依赖、不用 Gradle，自建 aapt2 / javac / d8 / apksigner 构建链，APK 约 232 KB。
+从 KeiOS 的 GitHub 版本追踪模块独立重写，去掉系统工具、BA 内容页、Droid 源管理，保留追踪列表、StarList、检查与通知。零第三方依赖、不用 Gradle，自建 aapt2 / javac / d8 / apksigner 构建链，APK 约 235 KB。
 
-- 包名 `com.gupdate.app`，minSdk 26 / targetSdk 35，当前 1.13.17
+- 包名 `com.gupdate.app`，minSdk 26 / targetSdk 35，当前 1.13.18
 - 导出清单：`gupdate-tracks-yyMMdd-HHmm.json`（`gupdate.github.tracked/v4`，字段与 KeiOS v4 相同，双向可读）
 
 ## 功能
