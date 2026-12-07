@@ -1,3 +1,15 @@
+## 1.13.19
+
+只清代码，界面、行为、签名都不变；这一版是「把审出来的死东西全删掉」。
+
+- 死方法 14 个：`AssetPicker.reason()`、`GUpdateNotify.clearItem()`、`InstalledApps.isSystem()`、`PkgProbe.packageOfManifestBytes()` / `manifestFromApk()`、`Merge.Plan.counts()`、`RepoLink.isRepo()` / `key()`、`TrackAdapter.isExpanded()`、`Ui.multi()` / `input()`（连 `Ui.Text` 接口一起）、`UpdateChecker.rateRemaining()` / `rateResetAt()` 两个 getter。全部全包零引用，只留定义。
+- 恒真恒假分支 6 处：minSdk 26 之后 `SDK_INT < 26`、`>= 26`、`>= 23`、`< 21` 这几类判断永远走同一边，`ensureChannel()`、`baseBuilder()`（渠道构造器 + setColorized）、`Perm.install()`、`TrackAdapter.getView()` 的前景波纹、`Ui.ripple()`、`CheckService.start()` 的前台服务启动一并去掉分支，只留那条真的会走的路。
+- 未用 import 8 个：`MainActivity` 里 `ColorDrawable` / `Window` / `WindowManager` / `JSONArray` / `JSONObject`，`Ui` 里 `InputType` / `InputMethodManager` / `CheckBox`。
+- 资源：`strings.xml` 10 条没人引用的（`filter_*` 六条、`menu_filter`、`sort_hint`、`add_link_pending`、`import_merge_no_change`），`colors.xml` 4 个没人用的色值（`card` / `stroke` / `accent_dim` / `danger`，主题色走 `kCard` 这些 attr，跟它们无关），`activity_main.xml` 里一个没人取的 `searchBar` id。
+- 测试：`Merge.counts()` 原本只为一句断言存在，方法删了，那行断言也去掉（新增/覆盖/未变三个数字上面已各有断言）。
+
+净减 147 行。`bash test/run.sh` ALL PASS。签名证书未变，可直接覆盖安装。仍未在真机验证（构建机无设备）。
+
 ## 1.13.18
 
 这一版只做提速和清代码，行为和界面一处没动。
