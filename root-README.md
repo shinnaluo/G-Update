@@ -4,7 +4,7 @@
 
 这个仓库前身 fork 自 [KeiOS](https://github.com/hosizoraru/KeiOS)，但 `gupdate` 分支上跑的**不是** KeiOS，而是从它的「GitHub 版本追踪」模块里独立重写出来的精简 App：去掉系统工具、BA 内容页、Droid 源管理、MCP 服务，只留下追踪列表、StarList 导入、检查与通知，再加上自己的 fork 跟进。
 
-- 包名 `com.gupdate.app`，minSdk 26 / targetSdk 35，当前 1.13.31（versionCode 73）
+- 包名 `com.gupdate.app`，minSdk 26 / targetSdk 35，当前 1.13.32（versionCode 74）
 - 零第三方依赖，不用 Gradle，自建 aapt2 / javac / d8 / apksigner 构建链，APK 253,382 字节（248 KB）
 - 与 KeiOS 的导出文件双向互通：`gupdate-tracks-yyMMdd-HHmm.json`（`gupdate.github.tracked/v4`）
 
