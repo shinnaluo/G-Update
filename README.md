@@ -2,9 +2,9 @@
 
 只做一件事的 Android App：盯着 GitHub 仓库，告诉你跟的软件出了新版本。
 
-从 KeiOS 的 GitHub 版本追踪模块独立重写，去掉系统工具、BA 内容页、Droid 源管理，只留两页：「软件更新」盯追踪列表，「Fork 跟进」看自己的 fork 落后上游多少并能一键跟进。零第三方依赖、不用 Gradle，自建 aapt2 / javac / d8 / apksigner 构建链，APK 约 232 KB。
+从 KeiOS 的 GitHub 版本追踪模块独立重写，去掉系统工具、BA 内容页、Droid 源管理，只留两页：「软件更新」盯追踪列表，「Fork 跟进」看自己的 fork 落后上游多少并能一键跟进。零第三方依赖、不用 Gradle，自建 aapt2 / javac / d8 / apksigner 构建链，APK 约 236 KB。
 
-- 包名 `com.gupdate.app`，minSdk 26 / targetSdk 35，当前 1.13.19
+- 包名 `com.gupdate.app`，minSdk 26 / targetSdk 35，当前 1.13.20
 - 导出清单：`gupdate-tracks-yyMMdd-HHmm.json`（`gupdate.github.tracked/v4`，字段与 KeiOS v4 相同，双向可读）
 
 ## 功能
@@ -19,7 +19,9 @@
 - Fork 跟进：拉自己的 fork，`/compare` 算落后多少提交（4 路并发），可一键 `merge-upstream` 或 dispatch workflow，支持中途取消。另有「仓库」批量选源和「打包清单」看 `release-targets.json`。
 - 后台：检测期间持有 `dataSync` 前台服务，切后台不会被冻结；检测结束立即释放。
 - 通知：独立渠道 + 单项目通知 + 汇总，HyperOS 焦点通知 / 超级岛按能力开关；前台服务通知走单独低优先级渠道。
-- 下载：内置 DownloadManager，未授权先引导，回来自动续下，多 APK 按架构打分；菜单里可切成「外部下载器」，直链交给系统浏览器。
+- 下载：有 Token 走自带下载器（自己处理 302，凭据只发给 api.github.com，能下私有仓库的资产），没 Token 走 DownloadManager；未授权先引导，回来自动续下，多 APK 按架构打分；菜单里可切成「外部下载器」，直链交给系统浏览器。
+- 检测历史：记时间、成功/失败数，以及这次哪几个仓库出了新版。
+- 发版脚本：`gupdate/tools/` 有升版本、死代码体检、主题对比度三个脚本，CI 编译前跑后两个。
 - 调试：菜单「调试」面板摊开机型、系统版本、当前设置，可复制或导出 `.txt`。
 - StarList：我的 stars / 他人公开 / 分类链接，四档质量判定，已追踪不列出，筛后批量导入；同一套「添加项目」也在这一页，粘仓库链接可直接加进追踪列表，粘其它链接自动修正来源。
 - 外观：边到边 + 透明系统栏（关系统遮罩，无黑条），弹层用 RenderEffect 实时模糊做玻璃，API 31 以下自动降级。
