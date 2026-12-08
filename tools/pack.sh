@@ -46,7 +46,7 @@ rm -rf "$STAGE/push/gupdate/build"
 
 # --- 2. 推 main 的文档树 ---
 mkdir -p "$STAGE/docs"
-for part in README.md RELEASE.md LICENSE NOTICE docs tools; do
+for part in README.md root-README.md RELEASE.md LICENSE NOTICE docs tools; do
     [ -e "$DOCS/$part" ] && cp -r "$DOCS/$part" "$STAGE/docs/"
 done
 WF="$(dirname "$DOCS")/wf"
