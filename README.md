@@ -4,7 +4,7 @@
 
 从 KeiOS 的 GitHub 版本追踪模块独立重写，去掉系统工具、BA 内容页、Droid 源管理，只留三页：「软件更新」盯追踪列表，「Fork 跟进」看自己的 fork 落后上游多少并能一键跟进，「发现」搜 GitHub 上的开源应用。零第三方依赖、不用 Gradle，自建 aapt2 / javac / d8 / apksigner 构建链，APK 约 276 KB。
 
-- 包名 `com.gupdate.app`，minSdk 26 / targetSdk 35，当前 1.13.51（versionCode 93）
+- 包名 `com.gupdate.app`，minSdk 26 / targetSdk 35，当前 1.13.52（versionCode 94）
 - 导出清单：`gupdate-tracks-yyMMdd-HHmm.json`（`gupdate.github.tracked/v4`，字段与 KeiOS v4 相同，双向可读）
 
 ## 功能
@@ -24,6 +24,7 @@
 - 下载：有 Token 走自带下载器（自己处理 302，凭据只发给 api.github.com，能下私有仓库的资产），没 Token 走 DownloadManager；未授权先引导，回来自动续下，多 APK 按架构打分；菜单里可切成「外部下载器」，直链交给系统浏览器。
 - **失败可解释**：系统下载器的 `COLUMN_REASON` 翻成中文（HTTP 403/404、空间不足、写文件失败、被系统拦截、重定向过多…），toast 与通知都带这句；换镜像时说明原因，直连加两个镜像全挂后自动把链接交给浏览器。
 - **下载完直接装**：可在「检查与下载」里打开，省掉每次「现在安装？」；签名不符、包名不一致这类异常仍先说明再决定。
+- **流量与缓存**：设置里可开「仅 Wi-Fi 下载」，开着时移动网络不下载；关着时移动网络上只问一次包多大。检测缓存能看到占用、可一键清空。
 - 检测历史：记时间、成功/失败数，以及这次哪几个仓库出了新版。
 - 调试：菜单「调试」面板摊开机型、系统版本、当前设置，可复制或导出 `.txt`。
 - StarList：我的 stars / 他人公开 / 分类链接，四档质量判定，已追踪不列出，筛后批量导入。
