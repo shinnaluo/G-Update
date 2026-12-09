@@ -4,7 +4,7 @@
 
 从 KeiOS 的 GitHub 版本追踪模块独立重写，去掉系统工具、BA 内容页、Droid 源管理，只留三页：「软件更新」盯追踪列表，「Fork 跟进」看自己的 fork 落后上游多少并能一键跟进，「发现」搜 GitHub 上的开源应用。零第三方依赖、不用 Gradle，自建 aapt2 / javac / d8 / apksigner 构建链，APK 约 276 KB。
 
-- 包名 `com.gupdate.app`，minSdk 26 / targetSdk 35，当前 1.13.48（versionCode 90）
+- 包名 `com.gupdate.app`，minSdk 26 / targetSdk 35，当前 1.13.49（versionCode 91）
 - 导出清单：`gupdate-tracks-yyMMdd-HHmm.json`（`gupdate.github.tracked/v4`，字段与 KeiOS v4 相同，双向可读）
 
 ## 功能
@@ -17,7 +17,7 @@
 - 包名绑定：安装包文件名常与 App 名不符（`EdgeX-16-2.6.0.apk` vs `Edge`），绑定走「已安装应用 + 相似度打分」，≥55 分标 ★ 推荐。
 - 版本比较：数字段逐段比、缺段视 0，`16-2.6.0` 与 `2.6.0` 判同。
 - 检测：打开即自动检查一次（可在菜单关掉，开关同时管两页），手动下拉再查一次；Atom 先行不耗配额，tag 没变就直接用缓存，变了才调 `/releases`；ETag/304 + keep-alive 连接复用 + 并发 6；额度耗尽自动切 Atom 兜底。
-- Fork 跟进：拉自己的 fork，`/compare` 算落后多少提交（4 路并发），可一键 `merge-upstream` 或 dispatch workflow，支持中途取消。另有「仓库」批量选源和「打包清单」看 `release-targets.json`。
+- Fork 跟进：拉自己的 fork，`/compare` 算落后多少提交（4 路并发），可一键 `merge-upstream` 或 dispatch workflow，支持中途取消。整轮有 150 秒兜底，某条请求挂住就按超时收尾并标出没比完的那几条。另有「仓库」批量选源和「打包清单」看 `release-targets.json`。
 - 发现：首次切到这一页才联网搜 GitHub（冷启动零额外请求），首次进入是热门的 Android 项目，搜到之后本地按「名字完全等于 / 前缀 / 包含 / 只在描述里」重排，底部「加载更多」按页往下翻。
 - 后台：检测期间持有 `dataSync` 前台服务，切后台不会被冻结；检测结束立即释放。
 - 通知：独立渠道 + 单项目通知 + 汇总，HyperOS 焦点通知 / 超级岛按能力开关；前台服务通知走单独低优先级渠道。
