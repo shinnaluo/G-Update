@@ -4,12 +4,12 @@
 
 从 KeiOS 的 GitHub 版本追踪模块独立重写，去掉系统工具、BA 内容页、Droid 源管理，只留三页：「软件更新」盯追踪列表，「Fork 跟进」看自己的 fork 落后上游多少并能一键跟进，「发现」搜 GitHub 上的开源应用。零第三方依赖、不用 Gradle，自建 aapt2 / javac / d8 / apksigner 构建链，APK 约 276 KB。
 
-- 包名 `com.gupdate.app`，minSdk 26 / targetSdk 35，当前 1.13.47（versionCode 89）
+- 包名 `com.gupdate.app`，minSdk 26 / targetSdk 35，当前 1.13.48（versionCode 90）
 - 导出清单：`gupdate-tracks-yyMMdd-HHmm.json`（`gupdate.github.tracked/v4`，字段与 KeiOS v4 相同，双向可读）
 
 ## 功能
 
-- 三页：底栏浮动胶囊切「软件更新」/「Fork 跟进」/「发现」，同一个 Activity 里切，滚动位置和选中态都不丢。
+- 三页：底栏浮动胶囊切「软件更新」/「Fork 跟进」/「发现」，Fork 页那枚「一键更新」按胶囊实际高度摆在它上面，同一个 Activity 里切，滚动位置和选中态都不丢。
 - 版本追踪：GitHub 仓库 / Release 检测，稳定版与预发行分开计数，失败单列。默认已安装优先排序。
 - **批量更新**：有新版时搜索框下方出现「有 N 个更新可用 · 全部更新」。内置下载走串行队列（一条下完再放下一条，镜像回退 / 进度通知 / 失败原因都按单条那套走）；外部下载模式下给一张清单，一行一个跳浏览器，装完点下一个。
 - 添加项目：主列表菜单与 StarList 标题栏共用一个粘贴框，仓库 / 用户主页 / 星标列表链接都能认，边输边显示识别结果；加仓库前先探一次存在性，加完立刻单独检测。从别的应用分享链接过来走同一条路。
